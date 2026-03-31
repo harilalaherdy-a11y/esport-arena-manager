@@ -1,162 +1,206 @@
-import { createContext, useContext, useState } from "react";
-
-export interface User {
-  id: string;
-  name: string;
-  email: string;
-  password?: string;
-  provider?: "email" | "google" | "facebook";
-  joinedAt: string;
-}
-
-export interface Participation {
-  tournamentId: string;
-  tournamentName: string;
-  joinedAt: string;
-  status: "pending" | "confirmed";
-}
-
-interface SocialUserData {
-  id: string;
-  name: string;
-  email: string;
-  provider: "google" | "facebook";
-}
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
+import {
+  User as FirebaseUser,
+  GoogleAuthProvider,
+  FacebookAuthProvider,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+  updateProfile,
+} from "firebase/auth";
+import { auth, isFirebaseConfigured } from "@/config/firebase";
+import {
+  createUserProfile,
+  getUserProfile,
+  UserProfile,
+} from "@/lib/firestore";
 
 interface AuthContextType {
-  currentUser: User | null;
-  login: (email: string, password: string) => { success: boolean; error?: string };
-  loginWithSocial: (data: SocialUserData) => { success: boolean; error?: string };
-  register: (name: string, email: string, password: string) => { success: boolean; error?: string };
-  logout: () => void;
-  getParticipations: () => Participation[];
-  joinTournament: (tournamentId: string, tournamentName: string) => { success: boolean; error?: string };
-  hasJoined: (tournamentId: string) => boolean;
+  currentUser: FirebaseUser | null;
+  userProfile: UserProfile | null;
+  loading: boolean;
+  configured: boolean;
+  loginWithGoogle: () => Promise<{ success: boolean; error?: string }>;
+  loginWithFacebook: () => Promise<{ success: boolean; error?: string }>;
+  loginWithEmail: (
+    email: string,
+    password: string
+  ) => Promise<{ success: boolean; error?: string }>;
+  registerWithEmail: (
+    username: string,
+    email: string,
+    password: string
+  ) => Promise<{ success: boolean; error?: string }>;
+  logout: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+  isAdmin: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-const USERS_KEY = "emp_users";
-const CURRENT_USER_KEY = "emp_current_user";
-const PARTICIPATIONS_KEY = "emp_participations";
+async function ensureProfile(user: FirebaseUser, username?: string) {
+  const profile = await getUserProfile(user.uid);
+  if (!profile) {
+    await createUserProfile(user.uid, {
+      username:
+        username ||
+        user.displayName ||
+        user.email?.split("@")[0] ||
+        "Joueur",
+      email: user.email || "",
+      photoURL: user.photoURL || undefined,
+      createdAt: null,
+    });
+    return await getUserProfile(user.uid);
+  }
+  return profile;
+}
+
+function mapFirebaseError(code: string): string {
+  const errors: Record<string, string> = {
+    "auth/invalid-email": "Adresse email invalide",
+    "auth/user-not-found": "Aucun compte avec cet email",
+    "auth/wrong-password": "Mot de passe incorrect",
+    "auth/invalid-credential": "Email ou mot de passe incorrect",
+    "auth/email-already-in-use": "Cet email est déjà utilisé",
+    "auth/weak-password": "Le mot de passe doit contenir au moins 6 caractères",
+    "auth/popup-closed-by-user": "Connexion annulée",
+    "auth/account-exists-with-different-credential":
+      "Un compte existe déjà avec cet email",
+    "auth/network-request-failed": "Erreur réseau. Vérifiez votre connexion",
+    "auth/too-many-requests": "Trop de tentatives. Réessayez plus tard",
+  };
+  return errors[code] || "Erreur de connexion. Réessayez.";
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [currentUser, setCurrentUser] = useState<User | null>(() => {
+  const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const configured = isFirebaseConfigured();
+
+  const refreshProfile = useCallback(async () => {
+    if (!currentUser) return;
     try {
-      const stored = localStorage.getItem(CURRENT_USER_KEY);
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
+      const profile = await getUserProfile(currentUser.uid);
+      setUserProfile(profile);
+    } catch {}
+  }, [currentUser]);
 
-  const getUsers = (): User[] => {
+  useEffect(() => {
+    if (!auth || !configured) {
+      setLoading(false);
+      return;
+    }
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      setCurrentUser(user);
+      if (user) {
+        try {
+          const profile = await ensureProfile(user);
+          setUserProfile(profile);
+        } catch {
+          setUserProfile(null);
+        }
+      } else {
+        setUserProfile(null);
+      }
+      setLoading(false);
+    });
+    return unsub;
+  }, [configured]);
+
+  const loginWithGoogle = async () => {
+    if (!auth) return { success: false, error: "Firebase non configuré" };
     try {
-      const stored = localStorage.getItem(USERS_KEY);
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
+      const provider = new GoogleAuthProvider();
+      const result = await signInWithPopup(auth, provider);
+      await ensureProfile(result.user);
+      return { success: true };
+    } catch (err: unknown) {
+      const e = err as { code?: string };
+      return { success: false, error: mapFirebaseError(e.code || "") };
     }
   };
 
-  const saveUsers = (users: User[]) => {
-    localStorage.setItem(USERS_KEY, JSON.stringify(users));
-  };
-
-  const setAndPersistUser = (user: User) => {
-    setCurrentUser(user);
-    localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
-  };
-
-  const login = (email: string, password: string) => {
-    const users = getUsers();
-    const user = users.find((u) => u.email === email && u.password === password);
-    if (!user) {
-      return { success: false, error: "Email ou mot de passe invalide" };
-    }
-    setAndPersistUser(user);
-    return { success: true };
-  };
-
-  const loginWithSocial = (data: SocialUserData) => {
-    const users = getUsers();
-    let user = users.find((u) => u.id === data.id || u.email === data.email);
-
-    if (!user) {
-      user = {
-        id: data.id,
-        name: data.name,
-        email: data.email,
-        provider: data.provider,
-        joinedAt: new Date().toISOString(),
-      };
-      saveUsers([...users, user]);
-    }
-
-    setAndPersistUser(user);
-    return { success: true };
-  };
-
-  const register = (name: string, email: string, password: string) => {
-    const users = getUsers();
-    if (users.find((u) => u.email === email)) {
-      return { success: false, error: "Cet email est déjà utilisé" };
-    }
-    const newUser: User = {
-      id: `user_${Date.now()}`,
-      name,
-      email,
-      password,
-      provider: "email",
-      joinedAt: new Date().toISOString(),
-    };
-    saveUsers([...users, newUser]);
-    setAndPersistUser(newUser);
-    return { success: true };
-  };
-
-  const logout = () => {
-    setCurrentUser(null);
-    localStorage.removeItem(CURRENT_USER_KEY);
-  };
-
-  const getParticipations = (): Participation[] => {
-    if (!currentUser) return [];
+  const loginWithFacebook = async () => {
+    if (!auth) return { success: false, error: "Firebase non configuré" };
     try {
-      const stored = localStorage.getItem(`${PARTICIPATIONS_KEY}_${currentUser.id}`);
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
+      const provider = new FacebookAuthProvider();
+      const result = await signInWithPopup(auth, provider);
+      await ensureProfile(result.user);
+      return { success: true };
+    } catch (err: unknown) {
+      const e = err as { code?: string };
+      return { success: false, error: mapFirebaseError(e.code || "") };
     }
   };
 
-  const joinTournament = (tournamentId: string, tournamentName: string) => {
-    if (!currentUser) {
-      return { success: false, error: "Vous devez être connecté pour rejoindre un tournoi" };
+  const loginWithEmail = async (email: string, password: string) => {
+    if (!auth) return { success: false, error: "Firebase non configuré" };
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      return { success: true };
+    } catch (err: unknown) {
+      const e = err as { code?: string };
+      return { success: false, error: mapFirebaseError(e.code || "") };
     }
-    const participations = getParticipations();
-    if (participations.find((p) => p.tournamentId === tournamentId)) {
-      return { success: false, error: "Vous avez déjà rejoint ce tournoi" };
-    }
-    const newParticipation: Participation = {
-      tournamentId,
-      tournamentName,
-      joinedAt: new Date().toISOString(),
-      status: "pending",
-    };
-    const updated = [...participations, newParticipation];
-    localStorage.setItem(`${PARTICIPATIONS_KEY}_${currentUser.id}`, JSON.stringify(updated));
-    return { success: true };
   };
 
-  const hasJoined = (tournamentId: string): boolean => {
-    const participations = getParticipations();
-    return participations.some((p) => p.tournamentId === tournamentId);
+  const registerWithEmail = async (
+    username: string,
+    email: string,
+    password: string
+  ) => {
+    if (!auth) return { success: false, error: "Firebase non configuré" };
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      await updateProfile(cred.user, { displayName: username });
+      await createUserProfile(cred.user.uid, {
+        username,
+        email,
+        photoURL: undefined,
+        createdAt: null,
+      });
+      return { success: true };
+    } catch (err: unknown) {
+      const e = err as { code?: string };
+      return { success: false, error: mapFirebaseError(e.code || "") };
+    }
   };
+
+  const logout = async () => {
+    if (!auth) return;
+    await signOut(auth);
+    setUserProfile(null);
+  };
+
+  const isAdmin =
+    userProfile?.isAdmin === true ||
+    currentUser?.email === "admin@esport.com";
 
   return (
     <AuthContext.Provider
-      value={{ currentUser, login, loginWithSocial, register, logout, getParticipations, joinTournament, hasJoined }}
+      value={{
+        currentUser,
+        userProfile,
+        loading,
+        configured,
+        loginWithGoogle,
+        loginWithFacebook,
+        loginWithEmail,
+        registerWithEmail,
+        logout,
+        refreshProfile,
+        isAdmin,
+      }}
     >
       {children}
     </AuthContext.Provider>

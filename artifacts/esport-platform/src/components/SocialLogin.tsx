@@ -1,65 +1,27 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
-import { auth, isFirebaseConfigured } from "@/config/firebase";
-import {
-  GoogleAuthProvider,
-  FacebookAuthProvider,
-  signInWithPopup,
-} from "firebase/auth";
+import { useLocation } from "wouter";
 
-interface SocialLoginProps {
-  mode: "login" | "register";
-}
-
-export function SocialLogin({ mode }: SocialLoginProps) {
+export function SocialLogin() {
+  const { loginWithGoogle, loginWithFacebook, configured } = useAuth();
   const [, setLocation] = useLocation();
-  const { loginWithSocial } = useAuth();
   const [loadingProvider, setLoadingProvider] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  const configured = isFirebaseConfigured();
-
-  const handleSocialAuth = async (provider: "google" | "facebook") => {
-    if (!configured || !auth) {
-      setError(
-        "La connexion sociale nécessite une configuration Firebase. Veuillez utiliser la connexion par email."
-      );
+  const handleAuth = async (provider: "google" | "facebook") => {
+    if (!configured) {
+      setError("Firebase non configuré. Utilisez la connexion par email.");
       return;
     }
-
     setError("");
     setLoadingProvider(provider);
-
     try {
-      const firebaseProvider =
-        provider === "google"
-          ? new GoogleAuthProvider()
-          : new FacebookAuthProvider();
-
-      const result = await signInWithPopup(auth, firebaseProvider);
-      const firebaseUser = result.user;
-
-      const res = loginWithSocial({
-        id: firebaseUser.uid,
-        name: firebaseUser.displayName || firebaseUser.email?.split("@")[0] || "Joueur",
-        email: firebaseUser.email || "",
-        provider,
-      });
-
-      if (res.success) {
+      const fn = provider === "google" ? loginWithGoogle : loginWithFacebook;
+      const result = await fn();
+      if (result.success) {
         setLocation("/tableau-de-bord");
       } else {
-        setError(res.error || "Erreur de connexion");
-      }
-    } catch (err: unknown) {
-      const firebaseError = err as { code?: string; message?: string };
-      if (firebaseError.code === "auth/popup-closed-by-user") {
-        setError("Connexion annulée.");
-      } else if (firebaseError.code === "auth/account-exists-with-different-credential") {
-        setError("Un compte existe déjà avec cet email. Essayez une autre méthode.");
-      } else {
-        setError("Erreur de connexion sociale. Réessayez.");
+        setError(result.error || "Erreur de connexion");
       }
     } finally {
       setLoadingProvider(null);
@@ -70,7 +32,7 @@ export function SocialLogin({ mode }: SocialLoginProps) {
     <div className="space-y-3">
       <button
         type="button"
-        onClick={() => handleSocialAuth("google")}
+        onClick={() => handleAuth("google")}
         disabled={!!loadingProvider}
         data-testid="button-google-login"
         className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-lg border border-input bg-card hover:bg-[hsl(220,16%,14%)] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
@@ -82,15 +44,13 @@ export function SocialLogin({ mode }: SocialLoginProps) {
           <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
         </svg>
         <span className="text-sm font-medium text-foreground">
-          {loadingProvider === "google"
-            ? "Connexion..."
-            : `Continuer avec Google`}
+          {loadingProvider === "google" ? "Connexion..." : "Continuer avec Google"}
         </span>
       </button>
 
       <button
         type="button"
-        onClick={() => handleSocialAuth("facebook")}
+        onClick={() => handleAuth("facebook")}
         disabled={!!loadingProvider}
         data-testid="button-facebook-login"
         className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-lg border border-input bg-card hover:bg-[hsl(220,16%,14%)] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
@@ -99,23 +59,17 @@ export function SocialLogin({ mode }: SocialLoginProps) {
           <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
         </svg>
         <span className="text-sm font-medium text-foreground">
-          {loadingProvider === "facebook"
-            ? "Connexion..."
-            : `Continuer avec Facebook`}
+          {loadingProvider === "facebook" ? "Connexion..." : "Continuer avec Facebook"}
         </span>
       </button>
 
       {!configured && (
         <p className="text-xs text-muted-foreground text-center bg-[hsl(220,16%,12%)] rounded-lg px-3 py-2 border border-border">
-          Connexion sociale non configurée. Utilisez la connexion par email ci-dessous.
+          Mode démo — connexion sociale nécessite Firebase configuré.
         </p>
       )}
-
       {error && (
-        <div
-          data-testid="text-social-error"
-          className="bg-[hsl(0,72%,51%,0.1)] border border-[hsl(0,72%,51%,0.3)] rounded-lg px-4 py-3 text-destructive text-sm text-center"
-        >
+        <div className="bg-[hsl(0,72%,51%,0.1)] border border-[hsl(0,72%,51%,0.3)] rounded-lg px-4 py-3 text-destructive text-sm text-center">
           {error}
         </div>
       )}

@@ -1,11 +1,18 @@
 import { Link } from "wouter";
 import { useAuth } from "@/context/AuthContext";
-import { Trophy, Zap, Shield, Users, ChevronRight } from "lucide-react";
+import { useTournaments } from "@/hooks/useTournaments";
+import { Trophy, Zap, Shield, Users, ChevronRight, Medal } from "lucide-react";
 import { Footer } from "@/components/Footer";
+import { TournamentCard } from "@/components/TournamentCard";
 import { siteConfig } from "@/config/site";
+import { formatAriary } from "@/lib/firestore";
 
 export default function Home() {
   const { currentUser } = useAuth();
+  const { tournaments } = useTournaments();
+
+  const totalPrize = tournaments.reduce((sum, t) => sum + t.prizePool, 0);
+  const totalSlots = tournaments.reduce((sum, t) => sum + t.maxPlayers, 0);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -20,7 +27,7 @@ export default function Home() {
           <div className="relative z-10 max-w-4xl mx-auto">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[hsl(142,76%,45%,0.4)] bg-[hsl(142,76%,45%,0.08)] mb-8">
               <Zap className="h-4 w-4 neon-text" />
-              <span className="orbitron text-xs font-medium neon-text tracking-widest">CHAMPIONNAT DE JEU MOBILE</span>
+              <span className="orbitron text-xs font-medium neon-text tracking-widest">CHAMPIONNAT DE JEU MOBILE — MADAGASCAR</span>
             </div>
 
             <h1 className="orbitron text-5xl sm:text-6xl md:text-7xl font-black mb-4 leading-tight">
@@ -52,7 +59,7 @@ export default function Home() {
                     data-testid="button-get-started"
                     className="neon-btn-outline px-8 py-4 rounded-lg text-base flex items-center gap-2 min-w-[220px] justify-center"
                   >
-                    INSCRIPTION / CONNEXION
+                    INSCRIPTION GRATUITE
                     <ChevronRight className="h-5 w-5" />
                   </button>
                 </Link>
@@ -71,12 +78,12 @@ export default function Home() {
 
             <div className="grid grid-cols-3 gap-6 mt-20 max-w-lg mx-auto">
               {[
-                { value: "3+", label: "TOURNOIS" },
-                { value: "225 000 Ar", label: "CAGNOTTE TOTALE" },
-                { value: "224", label: "PLACES" },
+                { value: `${tournaments.length}+`, label: "TOURNOIS" },
+                { value: formatAriary(totalPrize), label: "CAGNOTTE TOTALE" },
+                { value: `${totalSlots}+`, label: "PLACES" },
               ].map((stat) => (
                 <div key={stat.label} className="text-center">
-                  <div className="orbitron text-2xl sm:text-3xl font-black neon-text mb-1">{stat.value}</div>
+                  <div className="orbitron text-xl sm:text-2xl font-black neon-text mb-1">{stat.value}</div>
                   <div className="text-muted-foreground text-xs tracking-widest">{stat.label}</div>
                 </div>
               ))}
@@ -98,21 +105,9 @@ export default function Home() {
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
               {[
-                {
-                  icon: Trophy,
-                  title: "GRANDS PRIX",
-                  desc: "Disputez des tournois avec des cagnottes allant jusqu'à 100 000 Ar.",
-                },
-                {
-                  icon: Shield,
-                  title: "JEU ÉQUITABLE",
-                  desc: "Systèmes anti-triche et comptes vérifiés pour garantir des matchs équitables.",
-                },
-                {
-                  icon: Users,
-                  title: "COMMUNAUTÉ",
-                  desc: "Rejoignez des milliers de joueurs mobiles malgaches qui s'affrontent au plus haut niveau.",
-                },
+                { icon: Trophy, title: "GRANDS PRIX", desc: "Disputez des tournois avec des cagnottes en Ariary. Gagnez réel." },
+                { icon: Shield, title: "JEU ÉQUITABLE", desc: "Inscription vérifiée et paiement validé par l'administrateur officiel." },
+                { icon: Users, title: "COMMUNAUTÉ", desc: "Rejoignez des milliers de joueurs mobiles malgaches au plus haut niveau." },
               ].map((feature) => (
                 <div key={feature.title} className="game-card rounded-xl p-6 text-center">
                   <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[hsl(142,76%,45%,0.1)] border border-[hsl(142,76%,45%,0.3)] mb-4">
@@ -126,8 +121,39 @@ export default function Home() {
           </div>
         </section>
 
+        {tournaments.length > 0 && (
+          <section className="py-16 px-4 border-t border-border">
+            <div className="max-w-6xl mx-auto">
+              <div className="flex items-center justify-between mb-10 flex-wrap gap-4">
+                <h2 className="orbitron text-2xl font-bold">
+                  <span className="neon-text">TOURNOIS</span>
+                  <span className="text-foreground"> EN COURS</span>
+                </h2>
+                <Link href="/tournois">
+                  <button className="neon-btn-outline px-4 py-2 rounded-lg orbitron text-sm">
+                    VOIR TOUS →
+                  </button>
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {tournaments.slice(0, 3).map((t) => (
+                  <TournamentCard
+                    key={t.id}
+                    tournament={t}
+                    joined={false}
+                    isJoining={false}
+                    message={null}
+                    onJoin={() => {}}
+                  />
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
         <section className="py-16 px-4 border-t border-border">
           <div className="max-w-4xl mx-auto text-center">
+            <Medal className="h-12 w-12 neon-text mx-auto mb-6 opacity-80" />
             <h2 className="orbitron text-3xl font-bold mb-6">
               <span className="text-foreground">PRÊT À </span>
               <span className="neon-text">CONCOURIR ?</span>
@@ -140,7 +166,7 @@ export default function Home() {
                 data-testid="button-cta-bottom"
                 className="neon-btn px-10 py-4 rounded-lg text-base orbitron font-bold"
               >
-                {currentUser ? "REJOINDRE UN TOURNOI" : "CRÉER MON COMPTE"}
+                {currentUser ? "REJOINDRE UN TOURNOI" : "CRÉER MON COMPTE GRATUITEMENT"}
               </button>
             </Link>
           </div>

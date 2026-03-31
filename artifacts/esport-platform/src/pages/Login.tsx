@@ -6,7 +6,7 @@ import { SocialLogin } from "@/components/SocialLogin";
 import { Footer } from "@/components/Footer";
 
 export default function Login() {
-  const { login } = useAuth();
+  const { loginWithEmail } = useAuth();
   const [, setLocation] = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -14,7 +14,7 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     if (!email || !password) {
@@ -22,42 +22,37 @@ export default function Login() {
       return;
     }
     setLoading(true);
-    setTimeout(() => {
-      const result = login(email, password);
-      if (result.success) {
-        setLocation("/tableau-de-bord");
-      } else {
-        setError(result.error || "Échec de la connexion");
-      }
-      setLoading(false);
-    }, 400);
+    const result = await loginWithEmail(email, password);
+    if (result.success) {
+      setLocation("/tableau-de-bord");
+    } else {
+      setError(result.error || "Échec de la connexion");
+    }
+    setLoading(false);
   };
 
   return (
     <div className="min-h-screen flex flex-col">
-      <div className="flex-1 flex items-center justify-center px-4 pt-16 pb-8">
+      <div className="flex-1 flex items-center justify-center px-4 pt-20 pb-8">
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute top-1/3 left-1/3 w-96 h-96 rounded-full bg-[hsl(142,76%,45%,0.04)] blur-3xl" />
           <div className="absolute bottom-1/3 right-1/3 w-80 h-80 rounded-full bg-[hsl(195,100%,50%,0.03)] blur-3xl" />
         </div>
-
         <div className="w-full max-w-md relative z-10">
           <div className="game-card neon-border rounded-2xl p-8">
             <div className="text-center mb-8">
               <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[hsl(142,76%,45%,0.1)] border border-[hsl(142,76%,45%,0.3)] mb-4 pulse-glow">
                 <Gamepad2 className="h-8 w-8 neon-text" />
               </div>
-              <h1 className="orbitron text-2xl font-black neon-text mb-2">BIENVENUE</h1>
+              <h1 className="orbitron text-2xl font-black neon-text mb-1">BIENVENUE</h1>
               <p className="text-muted-foreground text-sm">Connectez-vous à votre compte</p>
             </div>
 
-            <SocialLogin mode="login" />
+            <SocialLogin />
 
-            <div className="mb-4">
-              <p className="orbitron text-xs font-medium text-muted-foreground tracking-widest text-center mb-4">
-                CONNEXION AVEC EMAIL
-              </p>
-            </div>
+            <p className="orbitron text-xs font-medium text-muted-foreground tracking-widest text-center mb-4">
+              CONNEXION AVEC EMAIL
+            </p>
 
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
@@ -76,7 +71,6 @@ export default function Login() {
                   />
                 </div>
               </div>
-
               <div>
                 <label className="orbitron text-xs font-medium text-muted-foreground tracking-widest mb-2 block">
                   MOT DE PASSE
@@ -89,6 +83,7 @@ export default function Login() {
                     onChange={(e) => setPassword(e.target.value)}
                     data-testid="input-password"
                     placeholder="••••••••"
+                    autoComplete="current-password"
                     className="w-full pl-10 pr-10 py-3 bg-card border border-input rounded-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-[hsl(142,76%,45%)] focus:ring-1 focus:ring-[hsl(142,76%,45%,0.3)] transition-all text-sm"
                   />
                   <button
@@ -114,7 +109,7 @@ export default function Login() {
                 type="submit"
                 disabled={loading}
                 data-testid="button-login-submit"
-                className="w-full neon-btn py-3 rounded-lg text-sm font-bold orbitron mt-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full neon-btn py-3 rounded-lg text-sm font-bold orbitron disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? "CONNEXION EN COURS..." : "SE CONNECTER"}
               </button>
