@@ -20,6 +20,13 @@ function Router() {
       <Navbar />
       <Switch>
         <Route path="/" component={Home} />
+        {/* French routes (primary) */}
+        <Route path="/connexion" component={Login} />
+        <Route path="/inscription" component={Register} />
+        <Route path="/tournois" component={Tournaments} />
+        <Route path="/paiement/:id" component={Payment} />
+        <Route path="/tableau-de-bord" component={Dashboard} />
+        {/* Legacy English routes (redirects for backward compatibility) */}
         <Route path="/login" component={Login} />
         <Route path="/register" component={Register} />
         <Route path="/tournaments" component={Tournaments} />

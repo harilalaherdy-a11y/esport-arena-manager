@@ -1,7 +1,8 @@
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
-import { Trophy, User, LogOut, Gamepad2, Menu, X } from "lucide-react";
+import { User, LogOut, Gamepad2, Menu, X } from "lucide-react";
 import { useState } from "react";
+import { siteConfig } from "@/config/site";
 
 export function Navbar() {
   const { currentUser, logout } = useAuth();
@@ -25,32 +26,34 @@ export function Navbar() {
                 <Gamepad2 className="h-7 w-7 neon-text" />
               </div>
             </div>
-            <span className="orbitron font-bold text-lg neon-text tracking-wide hidden sm:block">
-              ESPORT
-            </span>
-            <span className="orbitron font-bold text-lg text-foreground tracking-wide hidden sm:block">
-              PLATFORM
-            </span>
+            <div className="hidden sm:flex flex-col leading-none">
+              <span className="orbitron font-black text-sm neon-text tracking-wide">
+                ESPORT MADAGASCAR
+              </span>
+              <span className="orbitron font-bold text-xs text-muted-foreground tracking-widest">
+                PRO
+              </span>
+            </div>
           </Link>
 
           <div className="hidden md:flex items-center gap-6">
             <Link
-              href="/tournaments"
+              href="/tournois"
               className={`orbitron text-sm font-medium tracking-wide transition-colors hover:neon-text ${
-                location === "/tournaments" ? "neon-text" : "text-muted-foreground"
+                location === "/tournois" ? "neon-text" : "text-muted-foreground"
               }`}
             >
-              TOURNAMENTS
+              TOURNOIS
             </Link>
             {currentUser ? (
               <>
                 <Link
-                  href="/dashboard"
+                  href="/tableau-de-bord"
                   className={`orbitron text-sm font-medium tracking-wide transition-colors hover:neon-text ${
-                    location === "/dashboard" ? "neon-text" : "text-muted-foreground"
+                    location === "/tableau-de-bord" ? "neon-text" : "text-muted-foreground"
                   }`}
                 >
-                  DASHBOARD
+                  TABLEAU DE BORD
                 </Link>
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-card border border-border">
@@ -61,7 +64,7 @@ export function Navbar() {
                     onClick={handleLogout}
                     data-testid="button-logout"
                     className="p-2 rounded-md text-muted-foreground hover:text-destructive transition-colors hover:bg-card"
-                    title="Logout"
+                    title="Déconnexion"
                   >
                     <LogOut className="h-4 w-4" />
                   </button>
@@ -69,20 +72,20 @@ export function Navbar() {
               </>
             ) : (
               <div className="flex items-center gap-3">
-                <Link href="/login">
+                <Link href="/connexion">
                   <button
                     data-testid="link-login"
                     className="neon-btn-outline px-4 py-2 rounded-md text-sm"
                   >
-                    LOGIN
+                    CONNEXION
                   </button>
                 </Link>
-                <Link href="/register">
+                <Link href="/inscription">
                   <button
                     data-testid="link-register"
                     className="neon-btn px-4 py-2 rounded-md text-sm"
                   >
-                    REGISTER
+                    INSCRIPTION
                   </button>
                 </Link>
               </div>
@@ -101,16 +104,16 @@ export function Navbar() {
 
       {menuOpen && (
         <div className="md:hidden border-t border-border bg-card px-4 py-4 space-y-3">
-          <Link href="/tournaments" onClick={() => setMenuOpen(false)}>
+          <Link href="/tournois" onClick={() => setMenuOpen(false)}>
             <div className="orbitron text-sm font-medium text-foreground py-2 hover:neon-text transition-colors">
-              TOURNAMENTS
+              TOURNOIS
             </div>
           </Link>
           {currentUser ? (
             <>
-              <Link href="/dashboard" onClick={() => setMenuOpen(false)}>
+              <Link href="/tableau-de-bord" onClick={() => setMenuOpen(false)}>
                 <div className="orbitron text-sm font-medium text-foreground py-2 hover:neon-text transition-colors">
-                  DASHBOARD
+                  TABLEAU DE BORD
                 </div>
               </Link>
               <div className="flex items-center gap-2 py-2">
@@ -123,23 +126,26 @@ export function Navbar() {
                 className="flex items-center gap-2 text-destructive orbitron text-sm py-2"
               >
                 <LogOut className="h-4 w-4" />
-                LOGOUT
+                DÉCONNEXION
               </button>
             </>
           ) : (
             <div className="flex flex-col gap-2 pt-2">
-              <Link href="/login" onClick={() => setMenuOpen(false)}>
+              <Link href="/connexion" onClick={() => setMenuOpen(false)}>
                 <button className="w-full neon-btn-outline px-4 py-2 rounded-md text-sm orbitron">
-                  LOGIN
+                  CONNEXION
                 </button>
               </Link>
-              <Link href="/register" onClick={() => setMenuOpen(false)}>
+              <Link href="/inscription" onClick={() => setMenuOpen(false)}>
                 <button className="w-full neon-btn px-4 py-2 rounded-md text-sm orbitron">
-                  REGISTER
+                  INSCRIPTION
                 </button>
               </Link>
             </div>
           )}
+          <div className="pt-2 border-t border-border">
+            <p className="text-muted-foreground text-xs">{siteConfig.phone}</p>
+          </div>
         </div>
       )}
     </nav>
