@@ -1,4 +1,11 @@
 {
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs20",
+    "predeploy": [
+      "pnpm run build:functions"
+    ]
+  },
   "hosting": {
     "public": "artifacts/esport-platform/dist/public",
     "ignore": [
@@ -6,7 +13,14 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "predeploy": [
+      "pnpm run build:frontend"
+    ],
     "rewrites": [
+      {
+        "source": "/api/**",
+        "function": "api"
+      },
       {
         "source": "**",
         "destination": "/index.html"
