@@ -59,15 +59,133 @@ Firebase Hosting
 
 ## Environment Variables
 
-Firebase Functions does **not** automatically pick up your `.env` file.
-Set production environment variables manually using the Firebase CLI:
+The Cloud Function reads several environment variables at startup. They are split
+into two categories: **secrets** (stored in Google Cloud Secret Manager) and
+**non-secret config** (stored in `functions/.env`, which is deployed alongside the
+function code).
+
+### Non-secret config (`functions/.env`)
+
+`functions/.env` is committed to the repository and deployed automatically. It
+currently sets:
+
+| Variable   | Value        | Purpose                            |
+|------------|--------------|------------------------------------|
+| `NODE_ENV` | `production` | Enables production logging mode    |
+| `LOG_LEVEL`| `info`       | Controls minimum log severity      |
+
+You can change these values directly in `functions/.env` without using any
+external service.
+
+### Secrets (Google Cloud Secret Manager)
+
+`DATABASE_URL` and `CORS_ORIGIN` are declared as secrets in
+`functions/src/index.ts`. Firebase pulls them from Google Cloud Secret Manager
+at deploy time and injects them as environment variables into the function
+runtime. **Never put these values in `.env` or commit them to the repository.**
+
+#### 1. Enable the Secret Manager API
 
 ```bash
-firebase functions:config:set somekey.value="VALUE"
+gcloud services enable secretmanager.googleapis.com --project YOUR_FIREBASE_PROJECT_ID
 ```
 
-Or use the [Secret Manager integration](https://firebase.google.com/docs/functions/config-env#secret-manager)
-for sensitive values (recommended for database credentials, API keys, etc.).
+#### 2. Create the `DATABASE_URL` secret
+
+This is the PostgreSQL connection string for your production database.
+
+```bash
+echo -n "postgresql://USER:PASSWORD@HOST:5432/DB_NAME" | \
+  gcloud secrets create DATABASE_URL \
+    --data-file=- \
+    --replication-policy=automatic \
+    --project YOUR_FIREBASE_PROJECT_ID
+```
+
+Replace `USER`, `PASSWORD`, `HOST`, and `DB_NAME` with your actual credentials
+(e.g. from Replit's built-in database or another managed PostgreSQL provider).
+
+#### 3. Create the `CORS_ORIGIN` secret
+
+This is the allowed origin(s) for cross-origin requests. In production it should
+be your Firebase Hosting URL. Multiple origins are comma-separated.
+
+```bash
+echo -n "https://YOUR_FIREBASE_PROJECT_ID.web.app" | \
+  gcloud secrets create CORS_ORIGIN \
+    --data-file=- \
+    --replication-policy=automatic \
+    --project YOUR_FIREBASE_PROJECT_ID
+```
+
+#### 4. Grant the function access to the secrets
+
+Cloud Functions v2 (gen2) runs as the **Compute Engine default service account**
+(`PROJECT_NUMBER-compute@developer.gserviceaccount.com`). Grant it
+`Secret Manager Secret Accessor` on each secret:
+
+```bash
+PROJECT_NUMBER=$(gcloud projects describe YOUR_FIREBASE_PROJECT_ID --format='value(projectNumber)')
+SERVICE_ACCOUNT="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+
+gcloud secrets add-iam-policy-binding DATABASE_URL \
+  --member="serviceAccount:${SERVICE_ACCOUNT}" \
+  --role="roles/secretmanager.secretAccessor" \
+  --project YOUR_FIREBASE_PROJECT_ID
+
+gcloud secrets add-iam-policy-binding CORS_ORIGIN \
+  --member="serviceAccount:${SERVICE_ACCOUNT}" \
+  --role="roles/secretmanager.secretAccessor" \
+  --project YOUR_FIREBASE_PROJECT_ID
+```
+
+#### Updating a secret value
+
+To rotate or update a secret, add a new version:
+
+```bash
+echo -n "NEW_VALUE" | \
+  gcloud secrets versions add SECRET_NAME \
+    --data-file=- \
+    --project YOUR_FIREBASE_PROJECT_ID
+```
+
+Then redeploy the function so it picks up the latest version:
+
+```bash
+firebase deploy --only functions
+```
+
+### Local development
+
+The Firebase emulator handles secrets and regular env vars via two separate files,
+both in the `functions/` directory and both git-ignored:
+
+| File | Purpose |
+|------|---------|
+| `functions/.env.local` | Non-secret overrides (`NODE_ENV`, `LOG_LEVEL`, etc.) |
+| `functions/.secret.local` | Secret values (`DATABASE_URL`, `CORS_ORIGIN`) for the emulator |
+
+**Set up both files before starting the emulator:**
+
+```bash
+# 1. Non-secret env vars
+cp functions/.env.local.example functions/.env.local
+# edit NODE_ENV, LOG_LEVEL, etc. as needed
+
+# 2. Secrets for the emulator (key=value, one per line, no quotes)
+cat > functions/.secret.local <<'EOF'
+DATABASE_URL=postgresql://user:password@localhost:5432/esport_dev
+CORS_ORIGIN=http://localhost:5173
+EOF
+
+# 3. Start the emulator
+firebase emulators:start
+```
+
+> **Note:** `functions/.secret.local` is automatically added to `.gitignore` by
+> the Firebase CLI when you first run `firebase init functions`. If you do not
+> see it ignored, add `functions/.secret.local` to `.gitignore` manually.
 
 ## Troubleshooting
 
