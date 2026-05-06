@@ -7,6 +7,7 @@
     ]
   },
   "hosting": {
+    "site": "esport-mg",
     "public": "artifacts/esport-platform/dist/public",
     "ignore": [
       "firebase.json",
