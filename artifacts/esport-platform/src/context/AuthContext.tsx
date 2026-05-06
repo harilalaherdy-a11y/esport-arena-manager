@@ -64,7 +64,7 @@ async function ensureProfile(user: FirebaseUser, username?: string) {
   return profile;
 }
 
-function mapFirebaseError(code: string): string {
+function mapFirebaseError(code: string, message?: string): string {
   const errors: Record<string, string> = {
     "auth/invalid-email": "Adresse email invalide",
     "auth/user-not-found": "Aucun compte avec cet email",
@@ -73,12 +73,18 @@ function mapFirebaseError(code: string): string {
     "auth/email-already-in-use": "Cet email est déjà utilisé",
     "auth/weak-password": "Le mot de passe doit contenir au moins 6 caractères",
     "auth/popup-closed-by-user": "Connexion annulée",
-    "auth/account-exists-with-different-credential":
-      "Un compte existe déjà avec cet email",
+    "auth/account-exists-with-different-credential": "Un compte existe déjà avec cet email",
     "auth/network-request-failed": "Erreur réseau. Vérifiez votre connexion",
     "auth/too-many-requests": "Trop de tentatives. Réessayez plus tard",
+    "auth/operation-not-allowed": "Cette méthode de connexion n'est pas activée dans Firebase",
+    "auth/unauthorized-domain": "Ce domaine n'est pas autorisé dans Firebase Authentication",
+    "auth/internal-error": "Erreur interne Firebase",
+    "auth/configuration-not-found": "Configuration Firebase introuvable — vérifiez les variables d'environnement",
   };
-  return errors[code] || "Erreur de connexion. Réessayez.";
+  const friendly = errors[code];
+  if (friendly) return `${friendly} [${code}]`;
+  if (code) return `[${code}]${message ? ` — ${message}` : ""}`;
+  return message || "Erreur inconnue";
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -125,8 +131,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await ensureProfile(result.user);
       return { success: true };
     } catch (err: unknown) {
-      const e = err as { code?: string };
-      return { success: false, error: mapFirebaseError(e.code || "") };
+      const e = err as { code?: string; message?: string };
+      return { success: false, error: mapFirebaseError(e.code || "", e.message) };
     }
   };
 
@@ -138,8 +144,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await ensureProfile(result.user);
       return { success: true };
     } catch (err: unknown) {
-      const e = err as { code?: string };
-      return { success: false, error: mapFirebaseError(e.code || "") };
+      const e = err as { code?: string; message?: string };
+      return { success: false, error: mapFirebaseError(e.code || "", e.message) };
     }
   };
 
@@ -149,8 +155,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await signInWithEmailAndPassword(auth, email, password);
       return { success: true };
     } catch (err: unknown) {
-      const e = err as { code?: string };
-      return { success: false, error: mapFirebaseError(e.code || "") };
+      const e = err as { code?: string; message?: string };
+      return { success: false, error: mapFirebaseError(e.code || "", e.message) };
     }
   };
 
@@ -171,8 +177,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       return { success: true };
     } catch (err: unknown) {
-      const e = err as { code?: string };
-      return { success: false, error: mapFirebaseError(e.code || "") };
+      const e = err as { code?: string; message?: string };
+      return { success: false, error: mapFirebaseError(e.code || "", e.message) };
     }
   };
 
