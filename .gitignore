@@ -45,6 +45,11 @@ Thumbs.db
 .cursor/rules/nx-rules.mdc
 .github/instructions/nx.instructions.md
 
+# Firebase Functions local env overrides (never deploy these)
+functions/.env.local
+functions/.env.*.local
+functions/.secret.local
+
 # Replit
 .cache/
 .local/
