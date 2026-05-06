@@ -188,9 +188,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUserProfile(null);
   };
 
+  const ADMIN_EMAILS = ["admin@esport.com", "harilalaherdy@gmail.com"];
   const isAdmin =
     userProfile?.isAdmin === true ||
-    currentUser?.email === "admin@esport.com";
+    !!(currentUser?.email && ADMIN_EMAILS.includes(currentUser.email));
 
   return (
     <AuthContext.Provider
