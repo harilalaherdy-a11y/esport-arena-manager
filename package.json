@@ -10,7 +10,8 @@
     "build:frontend": "PORT=3000 BASE_PATH=/ NODE_ENV=production pnpm --filter @workspace/esport-platform run build",
     "build:functions": "node functions/build.mjs",
     "build:firebase": "pnpm run build:frontend && pnpm run build:functions",
-    "deploy:firebase": "pnpm run build:firebase && firebase deploy"
+    "deploy:firebase": "pnpm run build:firebase && firebase deploy",
+    "add-domain": "node scripts/add-firebase-domain.mjs"
   },
   "private": true,
   "devDependencies": {
